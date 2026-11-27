@@ -1,0 +1,14 @@
+import { createRequire } from 'node:module';
+const require = createRequire('/home/hatch/workspace/makefun/best-flight-game-20261126/exp-v2/shot.mjs');
+const { firefox } = require('playwright-core');
+const browser = await firefox.launch({ headless: false });
+const page = await browser.newPage({ viewport: { width: 700, height: 450 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+await page.goto('http://localhost:8081/probe3.html', { waitUntil: 'load', timeout: 20000 });
+await page.waitForFunction(() => window.__probe3, { timeout: 10000 }).catch(() => {});
+const out = await page.evaluate(() => window.__probe3 || document.getElementById('out').textContent);
+await page.screenshot({ path: '/tmp/probe3.png' });
+console.log(JSON.stringify({ out, errors }));
+await browser.close();
