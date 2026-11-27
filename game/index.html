@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>AURORA RUN — Arctic Night Flight</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #02060d; font-family: "Segoe UI", system-ui, sans-serif; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #overlay { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+  .hidden { display: none !important; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; color: #dff4ff;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.9); font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .panel { background: linear-gradient(160deg, rgba(8,22,38,0.82), rgba(4,12,24,0.72));
+    border: 1px solid rgba(90,200,255,0.35); border-radius: 10px;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.55), inset 0 1px 0 rgba(160,220,255,0.25); backdrop-filter: blur(3px); }
+  #hud-tl { position: absolute; top: 12px; left: 12px; padding: 10px 14px; min-width: 210px; }
+  #hud-tl .big { font-size: 26px; font-weight: 700; color: #fff; letter-spacing: 1px; }
+  #hud-tl .lbl { font-size: 10px; color: #7fc8ef; letter-spacing: 2px; }
+  #hud-tl .row { display: flex; justify-content: space-between; gap: 14px; font-size: 14px; margin-top: 4px; }
+  #hud-tr { position: absolute; top: 12px; right: 12px; padding: 10px 14px; text-align: right; min-width: 190px; }
+  #hud-tr .row { display: flex; justify-content: space-between; gap: 14px; font-size: 14px; margin-top: 4px; }
+  #hud-tr .big { font-size: 22px; font-weight: 700; color: #fff; }
+  .bar { height: 8px; background: rgba(255,255,255,0.14); border-radius: 4px; overflow: hidden; margin-top: 3px; }
+  .bar > div { height: 100%; border-radius: 4px; transition: width 0.2s; }
+  #fuel-bar { background: linear-gradient(90deg, #37e08a, #a5f3c0); width: 100%; }
+  #fuel-bar.low { background: linear-gradient(90deg, #ff5252, #ff9d45); }
+  #dmg-bar { background: linear-gradient(90deg, #ffb347, #ff5252); width: 0%; }
+  #thr-bar { background: linear-gradient(90deg, #38bdf8, #a5e3ff); width: 0%; }
+  #hud-bl { position: absolute; bottom: 12px; left: 12px; padding: 10px 14px; font-size: 15px; }
+  #hud-bl .big { font-size: 20px; font-weight: 700; color: #fff; }
+  #hud-br { position: absolute; bottom: 12px; right: 12px; padding: 8px 12px; font-size: 12px; color: #9fd8f5; }
+  #objective { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 7px 16px;
+    font-size: 13px; font-weight: 700; color: #ffd34d; letter-spacing: 2px; white-space: nowrap; }
+  #wingman { color: #7dff9e; }
+  #comms { position: absolute; left: 12px; bottom: 342px; width: 300px; padding: 8px 12px;
+    font-size: 11px; line-height: 1.6; color: #9fd8f5; }
+  #comms .cap { font-size: 9px; color: #7fc8ef; letter-spacing: 2px; margin-bottom: 2px; }
+  #comms .who { color: #ffd34d; font-weight: 700; }
+  #next { font-size: 15px; color: #ffd34d; font-weight: 700; }
+  #msg { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); font-size: 30px; font-weight: 800;
+    color: #fff; letter-spacing: 2px; opacity: 0; transition: opacity 0.25s; text-align: center;
+    text-shadow: 0 0 18px rgba(60,220,255,0.9), 0 2px 4px rgba(0,0,0,0.9); }
+  #msg.show { opacity: 1; }
+  #gps-wrap { position: fixed; left: 12px; bottom: 92px; z-index: 4; }
+  #gps { border: 1px solid rgba(90,200,255,0.4); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.6); }
+  #gps-wrap .cap { font: bold 10px ui-monospace, monospace; color: #7fc8ef; letter-spacing: 2px; margin-bottom: 3px; text-shadow: 0 1px 2px #000; }
+
+  /* ---------- Menu / akhir ---------- */
+  .screen { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 35%, rgba(10,30,55,0.55), rgba(2,6,13,0.88)); }
+  .card { width: min(560px, 92vw); padding: 30px 34px; text-align: center; color: #eaf7ff;
+    background: linear-gradient(165deg, rgba(10,28,50,0.92), rgba(4,12,24,0.94));
+    border: 1px solid rgba(90,200,255,0.4); border-radius: 16px;
+    box-shadow: 0 12px 44px rgba(0,0,0,0.7), inset 0 1px 0 rgba(160,220,255,0.3); }
+  .card h1 { font-size: 44px; letter-spacing: 6px; font-weight: 900; color: #fff;
+    text-shadow: 0 0 24px rgba(60,220,255,0.8); }
+  .card h1 span { color: #3cd8ff; }
+  .card .sub { color: #9fd8f5; letter-spacing: 3px; font-size: 13px; margin: 6px 0 18px; }
+  .card p { font-size: 14px; line-height: 1.55; color: #c8e6f7; }
+  .btn { display: inline-block; pointer-events: auto; cursor: pointer; border: none; border-radius: 10px;
+    padding: 13px 26px; margin: 6px 4px 0; font: 700 15px ui-monospace, monospace; letter-spacing: 2px;
+    color: #04121f; background: linear-gradient(180deg, #7fe7ff, #2fb9ec);
+    box-shadow: 0 4px 0 #157a9e, 0 8px 20px rgba(0,0,0,0.5); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #157a9e; }
+  .btn.ghost { background: rgba(120,200,255,0.12); color: #bfe9ff; box-shadow: inset 0 0 0 1px rgba(120,200,255,0.5); }
+  .btn.big { font-size: 19px; padding: 15px 44px; }
+  select { pointer-events: auto; background: #0a1c30; color: #dff4ff; border: 1px solid rgba(90,200,255,0.5);
+    border-radius: 8px; padding: 9px 12px; font: 700 14px ui-monospace, monospace; margin: 4px; }
+  #howto { text-align: left; font-size: 13px; line-height: 1.7; color: #c8e6f7; margin-top: 14px;
+    border-top: 1px solid rgba(90,200,255,0.25); padding-top: 12px; }
+  #howto b { color: #fff; }
+  #best { margin-top: 12px; font: 700 13px ui-monospace, monospace; color: #ffd34d; letter-spacing: 2px; }
+  .end-title { font-size: 34px; font-weight: 900; letter-spacing: 3px; }
+  .end-title.win { color: #7dff9e; text-shadow: 0 0 22px rgba(90,255,150,0.7); }
+  .end-title.lose { color: #ff7d6b; text-shadow: 0 0 22px rgba(255,90,60,0.7); }
+  .bd-row { display: flex; justify-content: space-between; gap: 10px; font: 14px ui-monospace, monospace;
+    padding: 6px 2px; border-bottom: 1px solid rgba(120,200,255,0.14); }
+  .bd-row b { color: #ffd34d; }
+  .bd-row.total { font-size: 18px; font-weight: 800; border-bottom: none; margin-top: 6px; }
+  .bd-row.total b { font-size: 22px; }
+
+  /* ---------- Touch ---------- */
+  #touch { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  #joy { position: absolute; left: 18px; bottom: 170px; width: 128px; height: 128px; border-radius: 50%;
+    background: rgba(90,200,255,0.10); border: 2px solid rgba(120,200,255,0.4); pointer-events: auto; }
+  #joy-knob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; border-radius: 50%;
+    background: rgba(160,220,255,0.5); border: 2px solid rgba(220,245,255,0.8); transform: translate(-50%, -50%); }
+  #thr { position: absolute; right: 18px; bottom: 170px; width: 44px; height: 180px; border-radius: 22px;
+    background: rgba(90,200,255,0.10); border: 2px solid rgba(120,200,255,0.4); pointer-events: auto; overflow: hidden; }
+  #thr-fill { position: absolute; bottom: 0; left: 0; right: 0; height: 0%; background: linear-gradient(180deg, #7fe7ff, #2fb9ec); }
+  #nogl { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center;
+    background: #02060d; color: #dff4ff; font-size: 18px; text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="overlay"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hud-tl" class="panel">
+    <div class="lbl">SCORE</div>
+    <div class="big" id="score">0</div>
+    <div class="row"><span>RINGS <b id="rings">0/12</b></span><span>TIME <b id="time">00:00.0</b></span></div>
+    <div class="row"><span>FUEL <b id="fuel-num">100%</b></span></div>
+    <div class="bar"><div id="fuel-bar"></div></div>
+    <div class="row"><span>DAMAGE</span></div>
+    <div class="bar"><div id="dmg-bar"></div></div>
+    <div class="row"><span>WINGMAN <b id="wingman">VIPER-2 · STANDBY</b></span></div>
+  </div>
+  <div id="objective" class="panel">OBJECTIVE — 12 RINGS TO ICE RUNWAY 09</div>
+  <div id="comms" class="panel">
+    <div class="cap">COMMS · ARCTIC NET</div>
+    <div id="comms-lines"><div><span class="who">TOWER:</span> Aurora Run, stand by for takeoff.</div></div>
+  </div>
+  <div id="hud-tr" class="panel">
+    <div class="row"><span>SPD</span><span class="big" id="spd">0 KT</span></div>
+    <div class="row"><span>ALT</span><span class="big" id="alt">0 FT</span></div>
+    <div class="row"><span>HDG</span><span class="big" id="hdg">090°</span></div>
+    <div class="row"><span>THR</span></div>
+    <div class="bar"><div id="thr-bar"></div></div>
+  </div>
+  <div id="hud-bl" class="panel">
+    <div id="next">RING 1 — 1041 m</div>
+    <div class="big" id="mode-label">AURORA RUN</div>
+  </div>
+  <div id="hud-br" class="panel">ARROWS steer · W/S throttle · SHIFT boost · C camera · ESC pause · M mute</div>
+  <div id="msg"></div>
+</div>
+
+<div id="gps-wrap" class="hidden">
+  <div class="cap">GPS · MOVING MAP</div>
+  <canvas id="gps" width="220" height="220"></canvas>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="joy"><div id="joy-knob"></div></div>
+  <div id="thr"><div id="thr-fill"></div></div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="card">
+    <h1>AURORA <span>RUN</span></h1>
+    <div class="sub">ARCTIC NIGHT FLIGHT · 12 RINGS · ICE LANDING</div>
+    <p>Fly a twin-engine fighter high over the Arctic glacier at night, under the
+    aurora borealis. Thread <b>12 glowing cyan rings</b>, then bring her home to the
+    lit ice runway. Watch your fuel — the night is cold and long.</p>
+    <div style="margin-top:16px">
+      <select id="mode-select">
+        <option value="aurora">AURORA RUN — 12 rings + landing</option>
+        <option value="time">TIME TRIAL — 12 rings, 150 s</option>
+        <option value="precision">PRECISION — 8 small rings + landing</option>
+      </select>
+    </div>
+    <div>
+      <button class="btn big" id="launch">LAUNCH</button>
+    </div>
+    <div>
+      <button class="btn ghost" id="howto-btn">HOW TO PLAY</button>
+      <button class="btn ghost" id="sound-btn">SOUND ON</button>
+      <button class="btn ghost" id="music-btn">MUSIC ON</button>
+    </div>
+    <div id="howto" class="hidden">
+      <b>TAKEOFF:</b> hold W (throttle up), rotate with ↑ at 120 kt.<br>
+      <b>STEER:</b> ← → bank, ↑ ↓ pitch. Follow the cyan flight-director diamond to the next ring; the amber bug on the compass strip is its bearing.<br>
+      <b>RINGS:</b> fly through the centre for DEAD CENTER +250. Green = passed.<br>
+      <b>LANDING:</b> after ring 12, follow the GPS route back to runway 09 — gentle sink, slow speed, centred.<br>
+      <b>FUEL:</b> throttle burns it. Empty tanks = glider. Good luck.
+    </div>
+    <div id="best">BEST —</div>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="card">
+    <h1>PAUSED</h1>
+    <div class="sub">AURORA RUN</div>
+    <button class="btn big" id="resume">RESUME</button>
+    <button class="btn ghost" id="menu-btn">MAIN MENU</button>
+  </div>
+</div>
+
+<div id="end" class="screen hidden">
+  <div class="card">
+    <div class="end-title win" id="end-title">MISSION COMPLETE</div>
+    <div style="margin:16px 0 8px" id="end-breakdown"></div>
+    <button class="btn big" id="restart">FLY AGAIN</button>
+  </div>
+</div>
+
+<div id="nogl" class="hidden"><div>WebGL2 is not available in this browser.<br>AURORA RUN needs WebGL2 to fly.</div></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
